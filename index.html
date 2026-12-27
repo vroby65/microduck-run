@@ -1307,10 +1307,13 @@
       return audioCtx;
     }
 
+    const SFX_MASTER_GAIN = 3.2;
+
     function beep(freqStart, freqEnd, duration, type = "square", volume = 0.05, delay = 0) {
       const ac = ensureAudio();
       if (!ac) return;
       const now = ac.currentTime + delay;
+      const peak = Math.min(0.28, volume * SFX_MASTER_GAIN);
       const osc = ac.createOscillator();
       const gain = ac.createGain();
       osc.type = type;
@@ -1319,7 +1322,8 @@
         osc.frequency.exponentialRampToValueAtTime(Math.max(40, freqEnd), now + duration);
       }
       gain.gain.setValueAtTime(0.0001, now);
-      gain.gain.linearRampToValueAtTime(volume, now + 0.006);
+      gain.gain.linearRampToValueAtTime(peak, now + 0.005);
+      gain.gain.setValueAtTime(peak, now + duration * 0.45);
       gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
       osc.connect(gain);
       gain.connect(ac.destination);
