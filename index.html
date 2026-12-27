@@ -1,0 +1,2169 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Microduck Run — LCD Edition</title>
+  <meta name="description" content="Gioco HTML5 in stile T-Rex su schermo LCD monocromatico: Microduck salta schede grafiche e si abbassa per evitare i satelliti Starlink.">
+  <meta name="theme-color" content="#202221">
+  <style>
+    :root {
+      --bg: #1e201f;
+      --shell-hi: #d6d8d3;
+      --shell-mid: #c2c5bf;
+      --shell-lo: #a9ada6;
+      --shell-edge: #80847d;
+      --bezel: #363836;
+      --bezel-hi: #4b4e4b;
+      --ink-shell: #2b2d2b;
+      --ink-muted: #5a5d58;
+      --lcd-pos-bg: #c2c5be;
+      --lcd-neg-bg: #191b19;
+      --btn-bg: #b4b7b0;
+      --btn-hi: #cfd2cc;
+      --btn-lo: #7a7d77;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      min-height: 100%;
+      background:
+        radial-gradient(circle at 50% 25%, #2c2f2d 0%, var(--bg) 70%);
+      color: var(--ink-shell);
+      font-family: ui-monospace, "Cascadia Mono", "SFMono-Regular", Menlo, Consolas, "Liberation Mono", monospace;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow-x: hidden;
+    }
+
+    .page {
+      width: 100%;
+      max-width: 1020px;
+      padding: 18px 14px 22px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 14px;
+    }
+
+    /* Handheld Monochrome LCD Console Shell */
+    .console {
+      width: 100%;
+      background: linear-gradient(180deg, var(--shell-hi) 0%, var(--shell-mid) 52%, var(--shell-lo) 100%);
+      border-radius: 22px 22px 34px 22px;
+      padding: 18px 20px 20px;
+      border: 2px solid var(--shell-edge);
+      box-shadow:
+        inset 0 2px 0 rgba(255, 255, 255, 0.55),
+        inset 0 -4px 8px rgba(0, 0, 0, 0.14),
+        0 20px 50px rgba(0, 0, 0, 0.52),
+        0 4px 12px rgba(0, 0, 0, 0.35);
+      position: relative;
+    }
+
+    .console-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 11px;
+      padding: 0 4px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: baseline;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .brand-title {
+      font-size: 13px;
+      font-weight: 800;
+      letter-spacing: 0.16em;
+      color: var(--ink-shell);
+      text-transform: uppercase;
+      white-space: nowrap;
+    }
+
+    .brand-sub {
+      font-size: 10px;
+      font-weight: 600;
+      letter-spacing: 0.14em;
+      color: var(--ink-muted);
+      text-transform: uppercase;
+      white-space: nowrap;
+    }
+
+    .shell-actions {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      flex-shrink: 0;
+    }
+
+    .pill-btn {
+      appearance: none;
+      border: 1.5px solid var(--shell-edge);
+      background: linear-gradient(180deg, var(--btn-hi), var(--btn-bg));
+      color: var(--ink-shell);
+      font-family: inherit;
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      padding: 5px 9px;
+      border-radius: 999px;
+      white-space: nowrap;
+      cursor: pointer;
+      box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.5),
+        0 2px 0 var(--btn-lo);
+      transition: transform 0.05s ease, box-shadow 0.05s ease, background 0.12s ease;
+    }
+
+    .pill-btn:active,
+    .pill-btn.is-active {
+      transform: translateY(1px);
+      box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.22), 0 1px 0 var(--btn-lo);
+    }
+
+    .pill-btn.is-on {
+      background: var(--ink-shell);
+      color: var(--shell-hi);
+      border-color: #161816;
+    }
+
+    .pill-btn:focus-visible,
+    .pad-btn:focus-visible {
+      outline: 2px solid #171817;
+      outline-offset: 2px;
+    }
+
+    /* Recessed dark screen bezel */
+    .bezel {
+      background: linear-gradient(180deg, #2b2d2b 0%, var(--bezel) 100%);
+      border-radius: 12px 12px 24px 12px;
+      padding: 13px 16px 12px;
+      box-shadow:
+        inset 0 3px 8px rgba(0, 0, 0, 0.65),
+        inset 0 -1px 0 rgba(255, 255, 255, 0.08),
+        0 1px 0 rgba(255, 255, 255, 0.45);
+      position: relative;
+    }
+
+    .bezel-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 8px;
+      font-size: 9px;
+      letter-spacing: 0.16em;
+      color: #a9ada6;
+      text-transform: uppercase;
+    }
+
+    .bezel-leds {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .lcd-dot-led {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #4e514e;
+      border: 1px solid #1a1b1a;
+      transition: background 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .lcd-dot-led.on {
+      background: #d9dcd6;
+      box-shadow: 0 0 6px rgba(223, 226, 220, 0.7);
+    }
+
+    .screen-frame {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 3 / 1;
+      border-radius: 4px;
+      overflow: hidden;
+      background: var(--lcd-pos-bg);
+      border: 2px solid #1a1b1a;
+      box-shadow:
+        inset 0 4px 14px rgba(0, 0, 0, 0.24),
+        inset 0 0 0 1px rgba(255, 255, 255, 0.14);
+      cursor: pointer;
+      touch-action: none;
+    }
+
+    .screen-frame.negative {
+      background: var(--lcd-neg-bg);
+      box-shadow:
+        inset 0 4px 16px rgba(0, 0, 0, 0.65),
+        inset 0 0 0 1px rgba(255, 255, 255, 0.08);
+    }
+
+    canvas#lcd {
+      display: block;
+      width: 100%;
+      height: 100%;
+      image-rendering: pixelated;
+      image-rendering: crisp-edges;
+    }
+
+    /* Subtle reflective glass glare — strictly achromatic */
+    .glass-sheen {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      background: linear-gradient(
+        118deg,
+        rgba(255, 255, 255, 0.12) 0%,
+        rgba(255, 255, 255, 0.04) 24%,
+        transparent 44%,
+        transparent 100%
+      );
+    }
+
+    .screen-frame.negative .glass-sheen {
+      background: linear-gradient(
+        118deg,
+        rgba(255, 255, 255, 0.07) 0%,
+        rgba(255, 255, 255, 0.02) 24%,
+        transparent 44%,
+        transparent 100%
+      );
+    }
+
+    .bezel-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-top: 8px;
+      font-size: 9px;
+      letter-spacing: 0.16em;
+      color: #8f938c;
+      text-transform: uppercase;
+    }
+
+    /* Tactile console controls below the screen */
+    .controls {
+      margin-top: 15px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      padding: 0 2px;
+    }
+
+    .pad-btn {
+      appearance: none;
+      border: 2px solid #595c57;
+      background: linear-gradient(180deg, #cacdc7 0%, #aeb1aa 100%);
+      color: var(--ink-shell);
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 800;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      padding: 13px 22px;
+      min-width: 142px;
+      border-radius: 12px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      box-shadow:
+        inset 0 2px 0 rgba(255, 255, 255, 0.52),
+        0 4px 0 #666964,
+        0 6px 12px rgba(0, 0, 0, 0.2);
+      touch-action: none;
+      transition: transform 0.04s ease, box-shadow 0.04s ease;
+    }
+
+    .pad-btn:active,
+    .pad-btn.is-pressed {
+      transform: translateY(3px);
+      box-shadow:
+        inset 0 2px 3px rgba(0, 0, 0, 0.22),
+        0 1px 0 #666964,
+        0 2px 4px rgba(0, 0, 0, 0.16);
+    }
+
+    .pad-arrow {
+      font-size: 15px;
+      line-height: 1;
+    }
+
+    .legend {
+      flex: 1;
+      text-align: center;
+      font-size: 11px;
+      color: var(--ink-muted);
+      line-height: 1.5;
+      letter-spacing: 0.05em;
+    }
+
+    .legend strong {
+      color: var(--ink-shell);
+      font-weight: 800;
+    }
+
+    .speaker {
+      display: flex;
+      gap: 5px;
+      align-items: center;
+      justify-content: flex-end;
+      margin-top: 12px;
+      padding-right: 4px;
+    }
+
+    .speaker span {
+      width: 4px;
+      height: 16px;
+      border-radius: 999px;
+      background: #484b47;
+      box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.5), 0 1px 0 rgba(255, 255, 255, 0.35);
+      transform: rotate(-22deg);
+    }
+
+    .footnote {
+      font-size: 11px;
+      color: #8f938d;
+      text-align: center;
+      letter-spacing: 0.04em;
+      line-height: 1.5;
+    }
+
+    .footnote a {
+      color: #c5c8c1;
+      text-decoration: underline;
+      text-underline-offset: 2px;
+    }
+
+    @media (max-width: 680px) {
+      .page {
+        padding: 10px 8px 14px;
+      }
+
+      .console {
+        padding: 12px 11px 14px;
+        border-radius: 16px 16px 26px 16px;
+      }
+
+      .bezel {
+        padding: 9px 9px 8px;
+        border-radius: 9px 9px 18px 9px;
+      }
+
+      .controls {
+        flex-wrap: wrap;
+        gap: 10px;
+      }
+
+      .legend {
+        order: 3;
+        flex: 1 0 100%;
+        font-size: 10px;
+      }
+
+      .pad-btn {
+        flex: 1;
+        min-width: 0;
+        padding: 14px 10px;
+        font-size: 11px;
+      }
+
+      .brand-sub {
+        display: none;
+      }
+
+      .console-top {
+        gap: 6px;
+        margin-bottom: 9px;
+        padding: 0 2px;
+      }
+
+      .brand-title {
+        font-size: 11px;
+        letter-spacing: 0.1em;
+      }
+
+      .shell-actions {
+        gap: 5px;
+      }
+
+      .pill-btn {
+        font-size: 9px;
+        padding: 4px 7px;
+        letter-spacing: 0.04em;
+      }
+
+      .speaker {
+        margin-top: 8px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="page">
+    <section class="console" aria-label="Console portatile LCD Microduck Run">
+      <header class="console-top">
+        <div class="brand">
+          <span class="brand-title">Microduck Run</span>
+          <span class="brand-sub">Mono-LCD 300×100</span>
+        </div>
+        <div class="shell-actions">
+          <button type="button" class="pill-btn" id="btnContrast" title="Inverti LCD monocromatico (I)">Contrasto</button>
+          <button type="button" class="pill-btn" id="btnSfx" title="Attiva/Disattiva audio piezo (M)">SFX: ON</button>
+          <button type="button" class="pill-btn" id="btnPause" title="Pausa / Riprendi (P)">Pausa</button>
+        </div>
+      </header>
+
+      <div class="bezel">
+        <div class="bezel-bar">
+          <div class="bezel-leds">
+            <span class="lcd-dot-led on" id="powerLed" aria-hidden="true"></span>
+            <span>Power</span>
+          </div>
+          <span>Dot-Matrix Liquid Crystal Display</span>
+        </div>
+
+        <div class="screen-frame" id="screenFrame" role="application" aria-label="Area di gioco Microduck Run">
+          <canvas id="lcd" width="1200" height="400"></canvas>
+          <div class="glass-sheen" aria-hidden="true"></div>
+        </div>
+
+        <div class="bezel-footer">
+          <span>Model MD-01</span>
+          <span id="statusTag">Ready</span>
+        </div>
+      </div>
+
+      <div class="controls">
+        <button type="button" class="pad-btn" id="btnDuck" aria-label="Abbassa Microduck">
+          <span class="pad-arrow">▼</span>
+          <span>Abbassa</span>
+        </button>
+
+        <div class="legend">
+          <strong>SPAZIO / ↑ / W</strong> salta &nbsp;·&nbsp;
+          <strong>↓ / S</strong> abbassa / caduta rapida<br>
+          <strong>P</strong> pausa &nbsp;·&nbsp;
+          <strong>M</strong> audio &nbsp;·&nbsp;
+          <strong>I</strong> contrasto LCD
+        </div>
+
+        <button type="button" class="pad-btn" id="btnJump" aria-label="Salta con Microduck">
+          <span class="pad-arrow">▲</span>
+          <span>Salta</span>
+        </button>
+      </div>
+
+      <div class="speaker" aria-hidden="true">
+        <span></span><span></span><span></span><span></span><span></span><span></span>
+      </div>
+    </section>
+
+    <p class="footnote">
+      Protagonista ispirato a <strong>Microduck</strong> di
+      <a href="https://github.com/pollen-robotics/microduck_rl" target="_blank" rel="noopener">Pollen Robotics</a>.
+      Salta le schede grafiche, abbassati sotto i satelliti Starlink. Record salvato nel browser.
+    </p>
+  </main>
+
+  <script>
+  (() => {
+    "use strict";
+
+    // =========================================================================
+    //  LCD DISPLAY CONFIGURATION (Strictly non-color monochrome dot-matrix)
+    // =========================================================================
+    const LOGICAL_W = 300;
+    const LOGICAL_H = 100;
+    const CELL = 4;                  // Physical pixels per LCD dot (1200 x 400)
+    const DOT = 3.45;                // Visible crystal size (bold & readable on mobile)
+    const GROUND_Y = 82;
+
+    const canvas = document.getElementById("lcd");
+    const ctx = canvas.getContext("2d", { alpha: false });
+    ctx.imageSmoothingEnabled = false;
+
+    const screenFrame = document.getElementById("screenFrame");
+    const btnContrast = document.getElementById("btnContrast");
+    const btnSfx = document.getElementById("btnSfx");
+    const btnPause = document.getElementById("btnPause");
+    const btnDuck = document.getElementById("btnDuck");
+    const btnJump = document.getElementById("btnJump");
+    const statusTag = document.getElementById("statusTag");
+    const powerLed = document.getElementById("powerLed");
+
+    // 4-shade monochrome LCD palettes (zero saturation, classic reflective glass)
+    const PALETTES = {
+      positive: {
+        bg: "#c2c5be",
+        ghost: "rgba(23, 24, 23, 0.06)",
+        shadow: "rgba(23, 24, 23, 0.14)",
+        shades: [
+          null,
+          "rgba(23, 24, 23, 0.24)", // 1: faint parallax / cloud / trace
+          "rgba(23, 24, 23, 0.56)", // 2: mid-tone heatsink / solar grid
+          "#171817"                 // 3: crisp ON crystal ink
+        ]
+      },
+      negative: {
+        bg: "#191b19",
+        ghost: "rgba(222, 225, 219, 0.055)",
+        shadow: "rgba(0, 0, 0, 0.35)",
+        shades: [
+          null,
+          "rgba(222, 225, 219, 0.22)",
+          "rgba(222, 225, 219, 0.56)",
+          "#e2e5df"
+        ]
+      }
+    };
+
+    // Logical framebuffer: stores shade level 0..3 for every LCD dot
+    const frameBuf = new Uint8Array(LOGICAL_W * LOGICAL_H);
+
+    // Pre-rendered static LCD dot-matrix background caches for instant crisp blitting
+    const bgCache = {
+      positive: buildBgCache(PALETTES.positive),
+      negative: buildBgCache(PALETTES.negative)
+    };
+
+    function buildBgCache(pal) {
+      const off = document.createElement("canvas");
+      off.width = LOGICAL_W * CELL;
+      off.height = LOGICAL_H * CELL;
+      const octx = off.getContext("2d", { alpha: false });
+      octx.fillStyle = pal.bg;
+      octx.fillRect(0, 0, off.width, off.height);
+      octx.fillStyle = pal.ghost;
+      for (let y = 0; y < LOGICAL_H; y++) {
+        const py = y * CELL;
+        for (let x = 0; x < LOGICAL_W; x++) {
+          octx.fillRect(x * CELL, py, DOT, DOT);
+        }
+      }
+      return off;
+    }
+
+    function clearBuf() {
+      frameBuf.fill(0);
+    }
+
+    function setPx(x, y, shade = 3) {
+      const ix = x | 0;
+      const iy = y | 0;
+      if (ix < 0 || ix >= LOGICAL_W || iy < 0 || iy >= LOGICAL_H) return;
+      const idx = iy * LOGICAL_W + ix;
+      if (shade > frameBuf[idx]) frameBuf[idx] = shade;
+    }
+
+    function forcePx(x, y, shade = 0) {
+      const ix = x | 0;
+      const iy = y | 0;
+      if (ix < 0 || ix >= LOGICAL_W || iy < 0 || iy >= LOGICAL_H) return;
+      frameBuf[iy * LOGICAL_W + ix] = shade;
+    }
+
+    function fillRectBuf(x, y, w, h, shade = 3, force = false) {
+      const x0 = Math.max(0, x | 0);
+      const y0 = Math.max(0, y | 0);
+      const x1 = Math.min(LOGICAL_W, (x + w) | 0);
+      const y1 = Math.min(LOGICAL_H, (y + h) | 0);
+      for (let py = y0; py < y1; py++) {
+        const row = py * LOGICAL_W;
+        for (let px = x0; px < x1; px++) {
+          if (force || shade > frameBuf[row + px]) frameBuf[row + px] = shade;
+        }
+      }
+    }
+
+    function strokeRectBuf(x, y, w, h, shade = 3) {
+      fillRectBuf(x, y, w, 1, shade);
+      fillRectBuf(x, y + h - 1, w, 1, shade);
+      fillRectBuf(x, y, 1, h, shade);
+      fillRectBuf(x + w - 1, y, 1, h, shade);
+    }
+
+    function blitBuf(isNegative) {
+      const pal = isNegative ? PALETTES.negative : PALETTES.positive;
+      const cache = isNegative ? bgCache.negative : bgCache.positive;
+      ctx.drawImage(cache, 0, 0);
+
+      // Physical LCD crystal drop-shadow (only under solid ON dots)
+      ctx.fillStyle = pal.shadow;
+      for (let y = 0; y < LOGICAL_H - 1; y++) {
+        const row = y * LOGICAL_W;
+        const py = y * CELL + 1.1;
+        for (let x = 0; x < LOGICAL_W - 1; x++) {
+          if (frameBuf[row + x] === 3) {
+            ctx.fillRect(x * CELL + 1.1, py, DOT, DOT);
+          }
+        }
+      }
+
+      // Draw each active shade pass (fewer state switches = silky 60fps+)
+      for (let s = 1; s <= 3; s++) {
+        ctx.fillStyle = pal.shades[s];
+        for (let y = 0; y < LOGICAL_H; y++) {
+          const row = y * LOGICAL_W;
+          const py = y * CELL;
+          for (let x = 0; x < LOGICAL_W; x++) {
+            if (frameBuf[row + x] === s) {
+              ctx.fillRect(x * CELL, py, DOT, DOT);
+            }
+          }
+        }
+      }
+    }
+
+    // =========================================================================
+    //  SPRITE COMPILER (ASCII -> compact pixel coordinates)
+    //  '#' = shade 3 (ON), '=' = shade 2 (mid), '-' = shade 1 (faint)
+    //  '_' = erase to 0 (cutout)
+    // =========================================================================
+    function compileSprite(rows) {
+      const h = rows.length;
+      let w = 0;
+      const pixels = [];
+      for (let y = 0; y < h; y++) {
+        const r = rows[y];
+        if (r.length > w) w = r.length;
+        for (let x = 0; x < r.length; x++) {
+          const ch = r[x];
+          if (ch === "#") pixels.push([x, y, 3]);
+          else if (ch === "=") pixels.push([x, y, 2]);
+          else if (ch === "-") pixels.push([x, y, 1]);
+          else if (ch === "_") pixels.push([x, y, 0]);
+        }
+      }
+      return { w, h, pixels };
+    }
+
+    function drawSprite(spr, x, y, shadeOverride = 0) {
+      const ox = x | 0;
+      const oy = y | 0;
+      const pix = spr.pixels;
+      for (let i = 0; i < pix.length; i++) {
+        const p = pix[i];
+        if (p[2] === 0) {
+          if (!shadeOverride) forcePx(ox + p[0], oy + p[1], 0);
+        } else {
+          setPx(ox + p[0], oy + p[1], shadeOverride || p[2]);
+        }
+      }
+    }
+
+    // -------------------------------------------------------------------------
+    //  MICRODUCK SPRITES (inspired by Pollen Robotics' bipedal duck robot!)
+    //  Features: top antenna nub, round head with big camera-ring eye,
+    //  flat duck beak, compact torso with backpack/compute module, stubby
+    //  mechanical legs with paddle duck feet.
+    // -------------------------------------------------------------------------
+    const MICRODUCK_RUN_1 = compileSprite([
+      ".......##.............",
+      "......=##=............",
+      "....########..........",
+      "...##======##.........",
+      "..##==####==##........",
+      "..##=#____#=#####.....",
+      "..##=#_#__#=#====##...",
+      "..##=#____#=#==####...",
+      "..##==####==#######...",
+      "...##======###........",
+      "....########=.........",
+      ".....######...........",
+      "..###=####=##.........",
+      ".##==#====#==#........",
+      ".##==#====#==#........",
+      ".##==#====#==#........",
+      ".##==#==##===#........",
+      ".##==#=#==#==#........",
+      "..###=######=.........",
+      ".....##...##..........",
+      "....##.....##.........",
+      "....##......##........",
+      "...##.......##........",
+      "...##........###......",
+      "..####................",
+      "......................"
+    ]);
+
+    const MICRODUCK_RUN_2 = compileSprite([
+      ".......##.............",
+      "......=##=............",
+      "....########..........",
+      "...##======##.........",
+      "..##==####==##........",
+      "..##=#____#=#####.....",
+      "..##=#_#__#=#====##...",
+      "..##=#____#=#==####...",
+      "..##==####==#######...",
+      "...##======###........",
+      "....########=.........",
+      ".....######...........",
+      "..###=####=##.........",
+      ".##==#====#==#........",
+      ".##==#====#==#........",
+      ".##==#====#==#........",
+      ".##==#==##===#........",
+      ".##==#=#==#==#........",
+      "..###=######=.........",
+      "......##..##..........",
+      "......##..##..........",
+      ".....##....##.........",
+      ".....##....##.........",
+      "....##......##........",
+      "............####......",
+      "......................"
+    ]);
+
+    const MICRODUCK_JUMP = compileSprite([
+      ".......##.............",
+      "......=##=............",
+      "....########..........",
+      "...##======##.........",
+      "..##==####==##........",
+      "..##=#____#=#####.....",
+      "..##=#__#_#=#====##...",
+      "..##=#____#=#==####...",
+      "..##==####==#######...",
+      "...##======###........",
+      "....########=.........",
+      ".....######...........",
+      "..###=####=##.........",
+      ".##==#====#==#........",
+      ".##==#====#==#........",
+      ".##==#====#==#........",
+      ".##==#==##===#........",
+      ".##==#=#==#==#........",
+      "..###=######=.........",
+      "....##....##..........",
+      "...##......##.........",
+      "..####....####........",
+      "......................",
+      "......................",
+      "......................",
+      "......................"
+    ]);
+
+    const MICRODUCK_STAND = compileSprite([
+      ".......##.............",
+      "......=##=............",
+      "....########..........",
+      "...##======##.........",
+      "..##==####==##........",
+      "..##=#____#=#####.....",
+      "..##=#_#__#=#====##...",
+      "..##=#____#=#==####...",
+      "..##==####==#######...",
+      "...##======###........",
+      "....########=.........",
+      ".....######...........",
+      "..###=####=##.........",
+      ".##==#====#==#........",
+      ".##==#====#==#........",
+      ".##==#====#==#........",
+      ".##==#==##===#........",
+      ".##==#=#==#==#........",
+      "..###=######=.........",
+      ".....##..##...........",
+      ".....##..##...........",
+      ".....##..##...........",
+      ".....##..##...........",
+      ".....##..##...........",
+      ".....####.####........",
+      "......................"
+    ]);
+
+    const MICRODUCK_CRASH = compileSprite([
+      ".......##.....#..#....",
+      "......=##=.....##.....",
+      "....########..#..#....",
+      "...##======##.........",
+      "..##==####==##........",
+      "..##=#_#_##=#=####....",
+      "..##=#__#__#=#####....",
+      "..##=#_#_##=#=###.....",
+      "..##==####==##........",
+      "...##======###=###....",
+      "....########=.........",
+      ".....######...........",
+      "..###=####=##.........",
+      ".##==#====#==#........",
+      ".##==#====#==#........",
+      ".##==#====#==#........",
+      ".##==#==##===#........",
+      ".##==#=#==#==#........",
+      "..###=######=.........",
+      "....##....##..........",
+      "...##......##.........",
+      "...##......##.........",
+      "...##......##.........",
+      "..###......###........",
+      "......................",
+      "......................"
+    ]);
+
+    // Low crouched ducking animation (height = 14px solid, easily slips under Starlink!)
+    const MICRODUCK_DUCK_1 = compileSprite([
+      ".......####..########......",
+      "..#####====###======##.....",
+      ".##===#====##==####==##....",
+      ".##===#====#=#____#=#####..",
+      ".##===#====#=#_#__#=#===##.",
+      ".##===#====#=#____#=#=####.",
+      "..##==#====##==####==#####.",
+      "...#########.##======###...",
+      ".....######...########.....",
+      "....##....##...............",
+      "...##......##..............",
+      "...##.......##.............",
+      "..####.......##............",
+      "..........................."
+    ]);
+
+    const MICRODUCK_DUCK_2 = compileSprite([
+      ".......####..########......",
+      "..#####====###======##.....",
+      ".##===#====##==####==##....",
+      ".##===#====#=#____#=#####..",
+      ".##===#====#=#_#__#=#===##.",
+      ".##===#====#=#____#=#=####.",
+      "..##==#====##==####==#####.",
+      "...#########.##======###...",
+      ".....######...########.....",
+      ".....##..##................",
+      ".....##...##...............",
+      "....##....##...............",
+      "...........####............",
+      "..........................."
+    ]);
+
+    // -------------------------------------------------------------------------
+    //  STYLIZED GRAPHICS CARD (GPU) OBSTACLES
+    //  Built procedurally so every fan spins smoothly and PCIe pins/brackets
+    //  stay razor-sharp!
+    // -------------------------------------------------------------------------
+    function drawGpuFan(cx, cy, r, phase) {
+      // Dark shroud ring
+      for (let dy = -r; dy <= r; dy++) {
+        for (let dx = -r; dx <= r; dx++) {
+          const d2 = dx * dx + dy * dy;
+          if (d2 <= r * r + 1 && d2 >= (r - 1) * (r - 1) - 0.5) {
+            setPx(cx + dx, cy + dy, 3);
+          } else if (d2 < (r - 1) * (r - 1)) {
+            forcePx(cx + dx, cy + dy, 0);
+          }
+        }
+      }
+      // Hub
+      setPx(cx, cy, 3);
+      // Animated spinning blades (4-state subtle classic LCD spin)
+      const p = phase % 2;
+      if (p === 0) {
+        // + blades
+        for (let i = 1; i < r - 1; i++) {
+          setPx(cx + i, cy, 3);
+          setPx(cx - i, cy, 3);
+          setPx(cx, cy + i, 3);
+          setPx(cx, cy - i, 3);
+        }
+        setPx(cx + 1, cy - 1, 2);
+        setPx(cx - 1, cy + 1, 2);
+      } else {
+        // x blades
+        const lim = Math.max(1, Math.floor((r - 1) * 0.78));
+        for (let i = 1; i <= lim; i++) {
+          setPx(cx + i, cy + i, 3);
+          setPx(cx - i, cy - i, 3);
+          setPx(cx + i, cy - i, 3);
+          setPx(cx - i, cy + i, 3);
+        }
+        setPx(cx + 1, cy, 2);
+        setPx(cx - 1, cy, 2);
+      }
+    }
+
+    function drawGpuCard(obs, fanPhase) {
+      const x = obs.x | 0;
+      const y = obs.y | 0;
+      const w = obs.w;
+      const h = obs.h;
+
+      if (obs.variant === "gpu-tower") {
+        // Vertical dual-fan GPU mount (taller narrow profile!)
+        // Top DisplayPort/HDMI bracket lip
+        fillRectBuf(x - 1, y, 4, 2, 3);
+        fillRectBuf(x + 2, y + 1, w - 3, 2, 3); // top PCB flange
+        // Shroud body
+        fillRectBuf(x + 1, y + 2, w - 1, h - 4, 3);
+        fillRectBuf(x + 2, y + 3, w - 3, h - 6, 0, true);
+        // Side heatsink fins (mid-tone)
+        for (let ry = y + 4; ry < y + h - 4; ry += 2) {
+          setPx(x + 2, ry, 2);
+          setPx(x + w - 2, ry, 2);
+        }
+        // Two stacked spinning fans
+        drawGpuFan(x + 9, y + 8, 4, fanPhase);
+        drawGpuFan(x + 9, y + 17, 4, fanPhase + 1);
+        // Bottom stand / PCIe connector
+        fillRectBuf(x + 3, y + h - 2, w - 5, 2, 3);
+        for (let px = x + 4; px < x + w - 3; px += 2) {
+          forcePx(px, y + h - 1, 0);
+        }
+        return;
+      }
+
+      // Horizontal GPU card (1, 2, or 3 fans)
+      // Left I/O steel bracket with small port notches
+      fillRectBuf(x, y - 1, 2, h + 1, 3);
+      fillRectBuf(x - 1, y - 1, 3, 1, 3); // top mounting tab
+      for (let py = y + 3; py < y + h - 4; py += 4) {
+        forcePx(x, py, 0);
+        setPx(x + 1, py, 2);
+      }
+
+      // Main GPU body
+      const bx = x + 2;
+      const bw = w - 2;
+      const bh = h - 3; // leave room for bottom PCIe pins
+
+      // Shroud outline + cleared interior
+      fillRectBuf(bx, y + 1, bw, bh, 3);
+      fillRectBuf(bx + 1, y + 2, bw - 2, bh - 2, 0, true);
+
+      // Top backplate / heatpipe bar
+      fillRectBuf(bx, y, bw - 1, 2, 3);
+      // Power connector header(s) on top right (8-pin GPU plug silhouette!)
+      fillRectBuf(bx + bw - 6, y - 2, 4, 2, 3);
+      forcePx(bx + bw - 5, y - 1, 2);
+      if (obs.fans >= 3) {
+        fillRectBuf(bx + bw - 11, y - 2, 4, 2, 3);
+      }
+
+      // Subtle heatsink fins along top inside edge
+      for (let fx = bx + 2; fx < bx + bw - 2; fx += 2) {
+        setPx(fx, y + 2, 2);
+        setPx(fx, y + bh - 1, 1);
+      }
+
+      // Spinning fans centered cleanly
+      const fanCount = obs.fans;
+      const r = fanCount === 1 ? 5 : 4;
+      const span = bw - 4;
+      const step = span / fanCount;
+      const cy = y + 1 + Math.floor(bh / 2);
+      for (let f = 0; f < fanCount; f++) {
+        const cx = Math.round(bx + 2 + step * (f + 0.5));
+        drawGpuFan(cx, cy, r, fanPhase + f);
+      }
+
+      // Right vent chamfer
+      setPx(bx + bw - 1, y + 1, 0);
+      forcePx(bx + bw - 1, y + 1, 0);
+
+      // Bottom PCIe connector edge + gold-finger notch ticks
+      const pinY = y + bh + 1;
+      fillRectBuf(bx + 2, pinY, Math.min(18, bw - 4), 2, 3);
+      // Classic PCIe key notch gap
+      if (bw > 14) {
+        forcePx(bx + 6, pinY, 0);
+        forcePx(bx + 6, pinY + 1, 0);
+      }
+      for (let px = bx + 3; px < bx + Math.min(19, bw - 2); px += 2) {
+        setPx(px, pinY + 1, 2);
+      }
+      // Support foot on wide cards
+      if (bw > 20) {
+        fillRectBuf(bx + bw - 6, pinY, 4, 2, 3);
+      }
+    }
+
+    // -------------------------------------------------------------------------
+    //  STARLINK SATELLITE SPRITES (sleek flat-panel bus + long solar array)
+    // -------------------------------------------------------------------------
+    const STARLINK_LARGE = compileSprite([
+      "................#####################",
+      "..............###====#=====#=====#==#",
+      ".............##======#=====#=====#==#",
+      "............##=======#=====#=====#==#",
+      "...........##========#######=====####",
+      "......######=========################",
+      ".....##====##=======##...............",
+      ".#####======##########...............",
+      "##==================##...............",
+      ".####################................",
+      "....=..=..=..=..=....................",
+      ".....-....-....-....................."
+    ]);
+
+    const STARLINK_MINI = compileSprite([
+      "...........#################",
+      ".........###===#====#====#==",
+      "........##=====######====###",
+      "....#####======#############",
+      ".####==========###..........",
+      "##==============##..........",
+      ".################...........",
+      "...=..=..=..=...............",
+      "....-....-.................."
+    ]);
+
+    // Decorative background elements (shade 1 = faint ghosted LCD layer)
+    const CLOUD_1 = compileSprite([
+      "......------........",
+      "...---      ---.....",
+      ".--            --...",
+      "-----------------..."
+    ]);
+
+    const CLOUD_2 = compileSprite([
+      "....----...-----....",
+      "..--    ---     --..",
+      "--------------------"
+    ]);
+
+    // Distant PCB / Antenna tower horizon silhouette (super subtle LCD depth)
+    const HORIZON_CHIP = compileSprite([
+      "..-.-..-.-..",
+      ".----------.",
+      "---      ---",
+      ".----------.",
+      "--========--",
+      "--========--",
+      "--========--"
+    ]);
+
+    const HORIZON_DISH = compileSprite([
+      "....---.....",
+      "...--.--....",
+      "..--...--...",
+      ".....-......",
+      ".....-......",
+      "...-----....",
+      "..-------..."
+    ]);
+
+    // Restart circular arrow icon for Game Over screen
+    const ICON_RESTART = compileSprite([
+      "...######...",
+      ".##======##.",
+      ".#..###...#.",
+      "#..#...#...#",
+      "#..#....#..#",
+      "#..#...###.#",
+      "#...###.#..#",
+      "#..........#",
+      ".#........#.",
+      ".##======##.",
+      "...######..."
+    ]);
+
+    // Tiny icons for HUD
+    const ICON_SOUND_ON = compileSprite([
+      "..#.#",
+      ".##.#",
+      "###..",
+      ".##.#",
+      "..#.#"
+    ]);
+
+    const ICON_SOUND_OFF = compileSprite([
+      "..#..",
+      ".##.#",
+      "###..",
+      ".##.#",
+      "..#.."
+    ]);
+
+    // =========================================================================
+    //  COMPACT 3x5 & 5x7 LCD BITMAP FONT (zero external font dependency!)
+    // =========================================================================
+    const FONT_3X5 = {
+      "0": ["111", "101", "101", "101", "111"],
+      "1": ["010", "110", "010", "010", "111"],
+      "2": ["111", "001", "111", "100", "111"],
+      "3": ["111", "001", "111", "001", "111"],
+      "4": ["101", "101", "111", "001", "001"],
+      "5": ["111", "100", "111", "001", "111"],
+      "6": ["111", "100", "111", "101", "111"],
+      "7": ["111", "001", "001", "010", "010"],
+      "8": ["111", "101", "111", "101", "111"],
+      "9": ["111", "101", "111", "001", "111"],
+      "A": ["111", "101", "111", "101", "101"],
+      "B": ["110", "101", "110", "101", "110"],
+      "C": ["111", "100", "100", "100", "111"],
+      "D": ["110", "101", "101", "101", "110"],
+      "E": ["111", "100", "110", "100", "111"],
+      "F": ["111", "100", "110", "100", "100"],
+      "G": ["111", "100", "101", "101", "111"],
+      "H": ["101", "101", "111", "101", "101"],
+      "I": ["111", "010", "010", "010", "111"],
+      "J": ["001", "001", "001", "101", "111"],
+      "K": ["101", "101", "110", "101", "101"],
+      "L": ["100", "100", "100", "100", "111"],
+      "M": ["101", "111", "111", "101", "101"],
+      "N": ["111", "101", "101", "101", "101"],
+      "O": ["111", "101", "101", "101", "111"],
+      "P": ["111", "101", "111", "100", "100"],
+      "Q": ["111", "101", "101", "111", "001"],
+      "R": ["111", "101", "110", "101", "101"],
+      "S": ["111", "100", "111", "001", "111"],
+      "T": ["111", "010", "010", "010", "010"],
+      "U": ["101", "101", "101", "101", "111"],
+      "V": ["101", "101", "101", "101", "010"],
+      "W": ["101", "101", "111", "111", "101"],
+      "X": ["101", "101", "010", "101", "101"],
+      "Y": ["101", "101", "010", "010", "010"],
+      "Z": ["111", "001", "010", "100", "111"],
+      ":": ["000", "010", "000", "010", "000"],
+      "-": ["000", "000", "111", "000", "000"],
+      "/": ["001", "001", "010", "100", "100"],
+      ".": ["000", "000", "000", "000", "010"],
+      "!": ["010", "010", "010", "000", "010"],
+      "+": ["000", "010", "111", "010", "000"],
+      " ": ["000", "000", "000", "000", "000"]
+    };
+
+    function drawText(text, x, y, scale = 1, shade = 3, spacing = 1) {
+      const str = String(text).toUpperCase();
+      let cx = x | 0;
+      const cy = y | 0;
+      for (let i = 0; i < str.length; i++) {
+        const ch = str[i];
+        const g = FONT_3X5[ch] || FONT_3X5[" "];
+        for (let r = 0; r < 5; r++) {
+          const row = g[r];
+          for (let c = 0; c < 3; c++) {
+            if (row[c] === "1") {
+              fillRectBuf(cx + c * scale, cy + r * scale, scale, scale, shade);
+            }
+          }
+        }
+        cx += (3 + spacing) * scale;
+      }
+    }
+
+    function measureText(text, scale = 1, spacing = 1) {
+      const len = String(text).length;
+      if (len === 0) return 0;
+      return len * (3 * scale) + (len - 1) * (spacing * scale);
+    }
+
+    function drawTextCentered(text, y, scale = 1, shade = 3, spacing = 1) {
+      const w = measureText(text, scale, spacing);
+      drawText(text, Math.round((LOGICAL_W - w) / 2), y, scale, shade, spacing);
+    }
+
+    // =========================================================================
+    //  PIEZO LCD AUDIO ENGINE (Web Audio API — zero external assets)
+    // =========================================================================
+    let audioCtx = null;
+    let sfxEnabled = loadBool("microduck_run_sfx", true);
+
+    function ensureAudio() {
+      if (!sfxEnabled) return null;
+      if (!audioCtx) {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (!AC) return null;
+        audioCtx = new AC();
+      }
+      if (audioCtx.state === "suspended") {
+        audioCtx.resume().catch(() => {});
+      }
+      return audioCtx;
+    }
+
+    function beep(freqStart, freqEnd, duration, type = "square", volume = 0.05, delay = 0) {
+      const ac = ensureAudio();
+      if (!ac) return;
+      const now = ac.currentTime + delay;
+      const osc = ac.createOscillator();
+      const gain = ac.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freqStart, now);
+      if (freqEnd !== freqStart) {
+        osc.frequency.exponentialRampToValueAtTime(Math.max(40, freqEnd), now + duration);
+      }
+      gain.gain.setValueAtTime(0.0001, now);
+      gain.gain.linearRampToValueAtTime(volume, now + 0.006);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+      osc.connect(gain);
+      gain.connect(ac.destination);
+      osc.start(now);
+      osc.stop(now + duration + 0.01);
+    }
+
+    const sfx = {
+      jump() {
+        beep(320, 620, 0.085, "square", 0.045);
+      },
+      duck() {
+        beep(190, 140, 0.045, "square", 0.025);
+      },
+      land() {
+        beep(150, 82, 0.06, "triangle", 0.055);
+      },
+      checkpoint() {
+        beep(587, 587, 0.06, "square", 0.045, 0);
+        beep(880, 880, 0.11, "square", 0.045, 0.075);
+      },
+      start() {
+        beep(440, 587, 0.06, "square", 0.038, 0);
+        beep(659, 659, 0.08, "square", 0.038, 0.07);
+      },
+      hit() {
+        beep(220, 72, 0.14, "sawtooth", 0.06, 0);
+        beep(140, 52, 0.19, "square", 0.05, 0.09);
+      }
+    };
+
+    // =========================================================================
+    //  STORAGE HELPERS
+    // =========================================================================
+    function loadInt(key, fallback) {
+      try {
+        const v = parseInt(localStorage.getItem(key), 10);
+        return Number.isFinite(v) && v >= 0 ? v : fallback;
+      } catch {
+        return fallback;
+      }
+    }
+
+    function loadBool(key, fallback) {
+      try {
+        const v = localStorage.getItem(key);
+        if (v === null) return fallback;
+        return v === "1";
+      } catch {
+        return fallback;
+      }
+    }
+
+    function saveVal(key, val) {
+      try {
+        localStorage.setItem(key, String(val));
+      } catch {}
+    }
+
+    // =========================================================================
+    //  GAME CONSTANTS & PHYSICS
+    // =========================================================================
+    const DUCK_X = 28;
+    const STAND_W = 22;
+    const STAND_H = 26;
+    const DUCK_W = 27;
+    const DUCK_H = 14;
+
+    const GRAVITY = 1280;          // logical px/s^2
+    const FAST_FALL_MULT = 3.2;
+    const JUMP_VEL = -326;         // peak ~41.5 px, stays cleanly below HUD
+    const BASE_SPEED = 112;        // logical px/s
+    const MAX_SPEED = 246;
+    const SPEED_ACCEL = 2.65;      // per second of play
+
+    const STATE_TITLE = 0;
+    const STATE_PLAYING = 1;
+    const STATE_PAUSED = 2;
+    const STATE_GAMEOVER = 3;
+
+    let state = STATE_TITLE;
+    let manualInvert = loadBool("microduck_run_invert", false);
+    let autoInvert = false;
+    let highScore = loadInt("microduck_run_hi", 0);
+    let newHighThisRun = false;
+
+    const player = {
+      x: DUCK_X,
+      y: GROUND_Y - STAND_H,
+      vy: 0,
+      grounded: true,
+      ducking: false,
+      animTime: 0,
+      jumpBuffer: 0
+    };
+
+    let speed = BASE_SPEED;
+    let score = 0;
+    let lastMilestone = 0;
+    let milestoneFlash = 0;
+    let hitFlash = 0;
+    let worldTime = 0;
+    let groundScroll = 0;
+    let fanTimer = 0;
+    let fanPhase = 0;
+    let nextSpawnDist = 90;
+    let spawnCount = 0;
+    let obstacleCooldown = 0;
+    let gameOverLockout = 0;
+
+    let obstacles = [];
+    let particles = [];
+    let clouds = [];
+    let horizonItems = [];
+
+    // Input state
+    const input = {
+      jumpHeld: false,
+      duckHeld: false,
+      prevDuckHeld: false
+    };
+
+    function seedScenery() {
+      clouds = [
+        { x: 24, y: 20, spr: CLOUD_1, speedMul: 0.14 },
+        { x: 246, y: 17, spr: CLOUD_2, speedMul: 0.11 },
+        { x: 164, y: 13, spr: CLOUD_1, speedMul: 0.16 }
+      ];
+      horizonItems = [
+        { x: 76, spr: HORIZON_CHIP },
+        { x: 152, spr: HORIZON_DISH },
+        { x: 268, spr: HORIZON_CHIP }
+      ];
+    }
+
+    function resetRun() {
+      player.y = GROUND_Y - STAND_H;
+      player.vy = 0;
+      player.grounded = true;
+      player.ducking = false;
+      player.animTime = 0;
+      player.jumpBuffer = 0;
+
+      speed = BASE_SPEED;
+      score = 0;
+      lastMilestone = 0;
+      milestoneFlash = 0;
+      hitFlash = 0;
+      autoInvert = false;
+      newHighThisRun = false;
+      spawnCount = 0;
+      nextSpawnDist = 95;
+      obstacleCooldown = 0;
+      obstacles = [];
+      particles = [];
+      seedScenery();
+      updateContrastUI();
+      setStatus("Running");
+    }
+
+    function startGame() {
+      ensureAudio();
+      resetRun();
+      state = STATE_PLAYING;
+      sfx.start();
+      updatePauseUI();
+    }
+
+    function togglePause() {
+      if (state === STATE_PLAYING) {
+        state = STATE_PAUSED;
+        setStatus("Paused");
+        updatePauseUI();
+      } else if (state === STATE_PAUSED) {
+        state = STATE_PLAYING;
+        setStatus("Running");
+        updatePauseUI();
+      }
+    }
+
+    function toggleContrast() {
+      manualInvert = !manualInvert;
+      saveVal("microduck_run_invert", manualInvert ? "1" : "0");
+      updateContrastUI();
+      beep(520, 460, 0.035, "square", 0.02);
+    }
+
+    function toggleSfx() {
+      sfxEnabled = !sfxEnabled;
+      saveVal("microduck_run_sfx", sfxEnabled ? "1" : "0");
+      updateSfxUI();
+      if (sfxEnabled) beep(660, 740, 0.05, "square", 0.03);
+    }
+
+    function isLcdNegative() {
+      return manualInvert !== autoInvert; // XOR so manual toggle always flips current look
+    }
+
+    function updateContrastUI() {
+      const neg = isLcdNegative();
+      screenFrame.classList.toggle("negative", neg);
+      btnContrast.classList.toggle("is-on", manualInvert);
+    }
+
+    // Subtle contrast button label stays crisp on narrow mobile screens
+    function updateSfxUI() {
+      btnSfx.textContent = sfxEnabled ? "SFX: ON" : "SFX: OFF";
+      btnSfx.classList.toggle("is-on", !sfxEnabled);
+    }
+
+    function updatePauseUI() {
+      btnPause.classList.toggle("is-on", state === STATE_PAUSED);
+      btnPause.textContent = state === STATE_PAUSED ? "Riprendi" : "Pausa";
+      powerLed.classList.toggle("on", state !== STATE_PAUSED);
+    }
+
+    function setStatus(label) {
+      statusTag.textContent = label;
+    }
+
+    function spawnDust(x, y, count = 4) {
+      for (let i = 0; i < count; i++) {
+        particles.push({
+          x: x + (Math.random() - 0.5) * 10,
+          y: y - Math.random() * 2,
+          vx: -speed * (0.18 + Math.random() * 0.25) - Math.random() * 14,
+          vy: -10 - Math.random() * 26,
+          life: 0.22 + Math.random() * 0.16,
+          maxLife: 0.36
+        });
+      }
+    }
+
+    // =========================================================================
+    //  OBSTACLE SPAWNER (mathematically guaranteed solvable gaps!)
+    // =========================================================================
+    function spawnObstacle() {
+      spawnCount++;
+      const s = Math.floor(score);
+      const allowStarlink = spawnCount >= 3 && s >= 110;
+      const starlinkChance = allowStarlink ? (s < 320 ? 0.32 : 0.4) : 0;
+
+      // Never spawn 3 satellites in a row so gameplay stays punchy and varied
+      const lastTwoAir =
+        obstacles.length >= 2 &&
+        obstacles[obstacles.length - 1].kind === "starlink" &&
+        obstacles[obstacles.length - 2].kind === "starlink";
+
+      if (allowStarlink && !lastTwoAir && Math.random() < starlinkChance) {
+        const mini = Math.random() < 0.35;
+        const spr = mini ? STARLINK_MINI : STARLINK_LARGE;
+        // Altitude tiers (height from GROUND_Y to bottom of satellite):
+        //  - high: 36..40 (passes harmlessly over standing Microduck)
+        //  - mid:  18..20 (DUCK height! Standing hits, ducking clears with 6px margin)
+        //  - low:   6..8  (JUMP height! Easily cleared by jumping)
+        let altMode = "mid";
+        const r = Math.random();
+        if (s < 240) {
+          // Teach ducking early with crystal-clear mid satellites!
+          altMode = r < 0.72 ? "mid" : "low";
+        } else {
+          altMode = r < 0.56 ? "mid" : r < 0.84 ? "low" : "high";
+        }
+        const clearance =
+          altMode === "high" ? 37 :
+          altMode === "mid"  ? 19 : 7;
+
+        const obs = {
+          kind: "starlink",
+          variant: mini ? "starlink-mini" : "starlink",
+          altMode,
+          spr,
+          x: LOGICAL_W + 6,
+          y: GROUND_Y - clearance - spr.h,
+          w: spr.w,
+          h: spr.h,
+          speedBonus: 12 + (s >= 400 ? 10 : 0) + Math.random() * 8,
+          blinkOffset: Math.random() * 2
+        };
+        obstacles.push(obs);
+
+        const minGap = Math.max(72, speed * 0.48) + obs.w * 0.5;
+        nextSpawnDist = minGap + Math.random() * Math.max(55, speed * 0.38);
+        return;
+      }
+
+      // Otherwise spawn a stylized Graphics Card (GPU)!
+      const r = Math.random();
+      let variant = "gpu-1";
+      let fans = 1;
+      let w = 21;
+      let h = 19;
+
+      if (s < 90 || spawnCount <= 2) {
+        variant = "gpu-1";
+        fans = 1;
+        w = 21;
+        h = 18;
+      } else if (s < 280) {
+        if (r < 0.45) {
+          variant = "gpu-1"; fans = 1; w = 21; h = 19;
+        } else if (r < 0.85) {
+          variant = "gpu-2"; fans = 2; w = 29; h = 20;
+        } else {
+          variant = "gpu-tower"; fans = 2; w = 17; h = 24;
+        }
+      } else {
+        if (r < 0.28) {
+          variant = "gpu-1"; fans = 1; w = 21; h = 19;
+        } else if (r < 0.62) {
+          variant = "gpu-2"; fans = 2; w = 30; h = 20;
+        } else if (r < 0.84) {
+          variant = "gpu-3"; fans = 3; w = 38; h = 21;
+        } else {
+          variant = "gpu-tower"; fans = 2; w = 17; h = 25;
+        }
+      }
+
+      const obs = {
+        kind: "gpu",
+        variant,
+        fans,
+        x: LOGICAL_W + 6,
+        y: GROUND_Y - h,
+        w,
+        h,
+        speedBonus: 0
+      };
+      obstacles.push(obs);
+
+      // Guaranteed jump-solvable minimum spacing
+      const minGap = Math.max(68, speed * 0.45) + w * 0.6;
+      const extra = Math.random() * Math.max(48, speed * 0.38);
+      nextSpawnDist = minGap + extra;
+    }
+
+    // =========================================================================
+    //  FAIR, FORGIVING HITBOXES
+    // =========================================================================
+    function getPlayerHitbox() {
+      if (player.ducking && player.grounded) {
+        // Low ducking box: top sits at GROUND_Y - 11 (huge 8px margin under mid Starlink!)
+        return {
+          x: player.x + 3,
+          y: GROUND_Y - 11,
+          w: DUCK_W - 6,
+          h: 11
+        };
+      }
+      // Standing / airborne box: inset tightly inside torso/head/feet
+      return {
+        x: player.x + 4,
+        y: player.y + 3,
+        w: STAND_W - 8,
+        h: STAND_H - 5
+      };
+    }
+
+    function getObstacleHitbox(obs) {
+      if (obs.kind === "gpu") {
+        return {
+          x: obs.x + 3,
+          y: obs.y + 2,
+          w: obs.w - 5,
+          h: obs.h - 2
+        };
+      }
+      // Starlink: tight box on body + solar array (ignores faint trailing signal dots)
+      return {
+        x: obs.x + 2,
+        y: obs.y + 2,
+        w: obs.w - 4,
+        h: obs.h - 4
+      };
+    }
+
+    function intersects(a, b) {
+      return (
+        a.x < b.x + b.w &&
+        a.x + a.w > b.x &&
+        a.y < b.y + b.h &&
+        a.y + a.h > b.y
+      );
+    }
+
+    // =========================================================================
+    //  JUMP / INPUT ACTIONS
+    // =========================================================================
+    function triggerJumpPress() {
+      if (state === STATE_TITLE) {
+        startGame();
+        return;
+      }
+      if (state === STATE_GAMEOVER) {
+        if (gameOverLockout <= 0) startGame();
+        return;
+      }
+      if (state === STATE_PAUSED) {
+        togglePause();
+        return;
+      }
+      input.jumpHeld = true;
+      player.jumpBuffer = 0.11; // crisp jump buffer right before landing
+    }
+
+    function triggerJumpRelease() {
+      input.jumpHeld = false;
+      // Variable jump height: releasing early makes a tight hop
+      if (state === STATE_PLAYING && player.vy < -115) {
+        player.vy *= 0.56;
+      }
+    }
+
+    function triggerCrash() {
+      state = STATE_GAMEOVER;
+      hitFlash = 0.16;
+      gameOverLockout = 0.28;
+      const finalScore = Math.floor(score);
+      if (finalScore > highScore) {
+        highScore = finalScore;
+        newHighThisRun = true;
+        saveVal("microduck_run_hi", highScore);
+      }
+      sfx.hit();
+      setStatus("Game Over");
+      updatePauseUI();
+    }
+
+    // =========================================================================
+    //  UPDATE LOOP
+    // =========================================================================
+    function update(dt) {
+      worldTime += dt;
+
+      if (hitFlash > 0) hitFlash = Math.max(0, hitFlash - dt);
+      if (gameOverLockout > 0) gameOverLockout = Math.max(0, gameOverLockout - dt);
+
+      // Gentle fan spin even on title screen for living LCD charm
+      fanTimer += dt;
+      const fanInterval = state === STATE_PLAYING ? Math.max(0.055, 0.13 - (speed - BASE_SPEED) * 0.0004) : 0.18;
+      if (fanTimer >= fanInterval) {
+        fanTimer = 0;
+        fanPhase = (fanPhase + 1) % 2;
+      }
+
+      if (state === STATE_TITLE) {
+        // Slowly drift clouds on idle screen
+        for (const c of clouds) {
+          c.x -= 9 * c.speedMul * 4 * dt;
+          if (c.x < -28) c.x = LOGICAL_W + 10 + Math.random() * 40;
+        }
+        player.animTime += dt;
+        return;
+      }
+
+      if (state !== STATE_PLAYING) return;
+
+      // Speed ramp
+      speed = Math.min(MAX_SPEED, speed + SPEED_ACCEL * dt);
+
+      // Score progression (Chrome Dino pacing: ~10 pts/sec initially, faster with speed)
+      score += dt * (speed * 0.095);
+      const sInt = Math.floor(score);
+
+      // Milestone chime every 100 points
+      const milestone = Math.floor(sInt / 100) * 100;
+      if (milestone > 0 && milestone > lastMilestone) {
+        lastMilestone = milestone;
+        milestoneFlash = 1.05;
+        sfx.checkpoint();
+      }
+
+      // Iconic monochrome LCD day/night invert every 700 points
+      const shouldInvert = Math.floor(sInt / 700) % 2 === 1;
+      if (shouldInvert !== autoInvert) {
+        autoInvert = shouldInvert;
+        updateContrastUI();
+      }
+
+      if (milestoneFlash > 0) milestoneFlash = Math.max(0, milestoneFlash - dt);
+
+      // Ground scroll
+      groundScroll = (groundScroll + speed * dt) % 240;
+
+      // Scenery parallax
+      for (const c of clouds) {
+        c.x -= speed * c.speedMul * dt;
+        if (c.x < -28) {
+          c.x = LOGICAL_W + 8 + Math.random() * 45;
+          c.y = 10 + Math.floor(Math.random() * 16);
+        }
+      }
+      for (const h of horizonItems) {
+        h.x -= speed * 0.24 * dt;
+        if (h.x < -24) {
+          h.x = LOGICAL_W + 18 + Math.random() * 65;
+        }
+      }
+
+      // Player duck / jump buffer
+      if (player.jumpBuffer > 0) {
+        player.jumpBuffer = Math.max(0, player.jumpBuffer - dt);
+      }
+
+      if (input.duckHeld && !input.prevDuckHeld && player.grounded) {
+        sfx.duck();
+      }
+      input.prevDuckHeld = input.duckHeld;
+
+      if (player.grounded && player.jumpBuffer > 0) {
+        player.grounded = false;
+        player.ducking = false;
+        player.vy = JUMP_VEL;
+        player.jumpBuffer = 0;
+        spawnDust(player.x + 8, GROUND_Y, 5);
+        sfx.jump();
+      }
+
+      // Vertical physics
+      if (!player.grounded) {
+        const grav = input.duckHeld ? GRAVITY * FAST_FALL_MULT : GRAVITY;
+        player.vy += grav * dt;
+        player.y += player.vy * dt;
+        const floorY = GROUND_Y - STAND_H;
+        if (player.y >= floorY) {
+          player.y = floorY;
+          const wasFast = player.vy > 360;
+          player.vy = 0;
+          player.grounded = true;
+          spawnDust(player.x + 10, GROUND_Y, wasFast ? 7 : 3);
+          if (wasFast) sfx.land();
+        }
+      }
+
+      player.ducking = player.grounded && input.duckHeld;
+      if (player.ducking) {
+        player.y = GROUND_Y - DUCK_H;
+      } else if (player.grounded) {
+        player.y = GROUND_Y - STAND_H;
+      }
+
+      // Running leg animation speed scales with ground speed
+      player.animTime += dt * (speed / BASE_SPEED);
+
+      // Spawning obstacles
+      if (obstacleCooldown > 0) obstacleCooldown -= dt;
+      nextSpawnDist -= speed * dt;
+      if (nextSpawnDist <= 0 && obstacleCooldown <= 0) {
+        spawnObstacle();
+        obstacleCooldown = 0.08;
+      }
+
+      // Update obstacles & collision check
+      const pBox = getPlayerHitbox();
+      for (let i = obstacles.length - 1; i >= 0; i--) {
+        const obs = obstacles[i];
+        obs.x -= (speed + (obs.speedBonus || 0)) * dt;
+        if (obs.x + obs.w < -16) {
+          obstacles.splice(i, 1);
+          continue;
+        }
+        if (intersects(pBox, getObstacleHitbox(obs))) {
+          triggerCrash();
+          return;
+        }
+      }
+
+      // Update dust particles
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const pt = particles[i];
+        pt.life -= dt;
+        if (pt.life <= 0) {
+          particles.splice(i, 1);
+          continue;
+        }
+        pt.x += pt.vx * dt;
+        pt.y += pt.vy * dt;
+        pt.vy += 120 * dt;
+      }
+    }
+
+    // =========================================================================
+    //  RENDER LOOP (strictly 100% dot-matrix framebuffer)
+    // =========================================================================
+    function drawGround() {
+      // Main ground rail
+      fillRectBuf(0, GROUND_Y, LOGICAL_W, 1, 3);
+
+      // Scrolling PCB traces, solder vias & classic Chrome-Dino pebbles beneath line
+      const scroll = Math.floor(groundScroll);
+      for (let x = 0; x < LOGICAL_W; x++) {
+        const gx = (x + scroll) % 240;
+        // Occasional crisp breaks/bumps along the track
+        if (gx % 17 === 0) {
+          setPx(x, GROUND_Y + 2, 2);
+          setPx(x + 1, GROUND_Y + 2, 2);
+        }
+        if (gx % 29 === 5) {
+          setPx(x, GROUND_Y + 4, 2);
+        }
+        if (gx % 43 === 11) {
+          setPx(x, GROUND_Y + 3, 3);
+          setPx(x + 1, GROUND_Y + 3, 2);
+        }
+        // Subtle dashed PCB trace bus line
+        if ((gx % 36) < 12) {
+          setPx(x, GROUND_Y + 7, 1);
+        }
+        if (gx % 36 === 12) {
+          setPx(x, GROUND_Y + 6, 1);
+          setPx(x, GROUND_Y + 7, 1);
+        }
+        if (gx % 36 === 13) {
+          // Tiny solder pad ring
+          setPx(x, GROUND_Y + 6, 2);
+          setPx(x + 1, GROUND_Y + 6, 2);
+          setPx(x, GROUND_Y + 8, 2);
+          setPx(x + 1, GROUND_Y + 8, 2);
+        }
+        if (gx % 60 === 24) {
+          setPx(x, GROUND_Y + 11, 1);
+          setPx(x + 1, GROUND_Y + 11, 1);
+          setPx(x + 2, GROUND_Y + 11, 1);
+        }
+        if (gx % 80 === 52) {
+          fillRectBuf(x, GROUND_Y + 10, 4, 3, 1);
+          forcePx(x + 1, GROUND_Y + 11, 0);
+          forcePx(x + 2, GROUND_Y + 11, 0);
+        }
+      }
+    }
+
+    function drawHud() {
+      // Top-left compact LCD status icons
+      drawSprite(sfxEnabled ? ICON_SOUND_ON : ICON_SOUND_OFF, 6, 5, 2);
+      if (!sfxEnabled) {
+        // tiny diagonal mute slash
+        setPx(6, 5, 3); setPx(7, 6, 3); setPx(8, 7, 3); setPx(9, 8, 3); setPx(10, 9, 3);
+      }
+
+      // Subtle speed indicator bars (classic Casio/LCD meter!)
+      const lvl = Math.min(5, Math.max(1, Math.ceil(((speed - BASE_SPEED) / (MAX_SPEED - BASE_SPEED)) * 5) + 0.01));
+      drawText("SPD", 15, 5, 1, 2, 1);
+      for (let i = 0; i < 5; i++) {
+        const bx = 29 + i * 3;
+        const bh = 2 + (i > 2 ? 2 : i > 0 ? 1 : 0);
+        fillRectBuf(bx, 10 - bh, 2, bh, i < lvl ? 3 : 1);
+      }
+
+      // Top-right score & persistent HI counter (blinks on 100-pt milestone!)
+      const sInt = Math.floor(score);
+      const showScore = milestoneFlash <= 0 || Math.floor(milestoneFlash * 10) % 2 === 0;
+      const hiStr = String(Math.max(highScore, sInt)).padStart(5, "0");
+      const scStr = String(sInt).padStart(5, "0");
+
+      const rightX = LOGICAL_W - 6;
+      const scW = measureText(scStr, 1, 1);
+      const hiLabel = "HI " + hiStr;
+      const hiW = measureText(hiLabel, 1, 1);
+
+      if (showScore) {
+        const disp = milestoneFlash > 0 ? String(lastMilestone).padStart(5, "0") : scStr;
+        drawText(disp, rightX - scW, 5, 1, 3, 1);
+      }
+      drawText(hiLabel, rightX - scW - 8 - hiW, 5, 1, 2, 1);
+    }
+
+    function drawMicroduck() {
+      const px = player.x | 0;
+      const py = player.y | 0;
+
+      if (state === STATE_GAMEOVER) {
+        drawSprite(MICRODUCK_CRASH, px, py);
+        return;
+      }
+      if (state === STATE_TITLE) {
+        // Subtle idle eye blink & slight head bob
+        const bob = Math.floor(worldTime * 2) % 2;
+        drawSprite(bob === 0 ? MICRODUCK_STAND : MICRODUCK_RUN_1, px, GROUND_Y - STAND_H);
+        return;
+      }
+      if (!player.grounded) {
+        drawSprite(MICRODUCK_JUMP, px, py);
+        return;
+      }
+      const legFrame = Math.floor(player.animTime * 11) % 2;
+      if (player.ducking) {
+        drawSprite(legFrame === 0 ? MICRODUCK_DUCK_1 : MICRODUCK_DUCK_2, px, GROUND_Y - DUCK_H);
+      } else {
+        drawSprite(legFrame === 0 ? MICRODUCK_RUN_1 : MICRODUCK_RUN_2, px, GROUND_Y - STAND_H);
+      }
+    }
+
+    function drawStarlink(obs) {
+      drawSprite(obs.spr, obs.x, obs.y);
+      // Animated blinking orbital beacon pixel on the front-bottom chassis
+      const blink = Math.floor((worldTime + obs.blinkOffset) * 5) % 2 === 0;
+      if (blink) {
+        setPx((obs.x | 0) + 2, (obs.y | 0) + obs.spr.h - 4, 3);
+      } else {
+        forcePx((obs.x | 0) + 2, (obs.y | 0) + obs.spr.h - 4, 0);
+      }
+      // Faint trailing orbital signal dots behind satellite
+      const tx = (obs.x | 0) + obs.spr.w + 2;
+      const ty = (obs.y | 0) + 2;
+      if (Math.floor(worldTime * 8) % 2 === 0) {
+        setPx(tx, ty, 1);
+        setPx(tx + 4, ty - 1, 1);
+      } else {
+        setPx(tx + 2, ty, 1);
+        setPx(tx + 6, ty - 1, 1);
+      }
+    }
+
+    function drawTitleOverlay() {
+      // Decorative preview props on right side of the LCD stage
+      drawGpuCard({ variant: "gpu-2", fans: 2, x: 184, y: GROUND_Y - 20, w: 30, h: 20 }, fanPhase);
+      drawStarlink({ spr: STARLINK_LARGE, x: 228, y: GROUND_Y - 45, blinkOffset: 0 });
+
+      // Clear band behind title so clouds never clutter the typography
+      fillRectBuf(74, 11, 152, 27, 0, true);
+
+      // Crisp title badge
+      drawTextCentered("MICRODUCK RUN", 17, 2, 3, 1);
+      drawTextCentered("SCHEDE GPU + STARLINK", 31, 1, 2, 1);
+
+      // Blinking start prompt
+      if (Math.floor(worldTime * 2.6) % 2 === 0) {
+        fillRectBuf(84, 42, 132, 9, 0, true);
+        drawTextCentered("PREMI SPAZIO O TOCCA PER GIOCARE", 44, 1, 3, 1);
+      }
+    }
+
+    function drawPausedOverlay() {
+      // Clean bordered LCD modal box
+      const bw = 96;
+      const bh = 28;
+      const bx = ((LOGICAL_W - bw) / 2) | 0;
+      const by = 28;
+      fillRectBuf(bx, by, bw, bh, 0, true);
+      strokeRectBuf(bx, by, bw, bh, 3);
+      strokeRectBuf(bx + 2, by + 2, bw - 4, bh - 4, 1);
+      drawTextCentered("PAUSA", by + 7, 2, 3, 1);
+      drawTextCentered("PREMI P", by + 20, 1, 2, 1);
+    }
+
+    function drawGameOverOverlay() {
+      const bw = 136;
+      const bh = 44;
+      const bx = ((LOGICAL_W - bw) / 2) | 0;
+      const by = 18;
+      fillRectBuf(bx, by, bw, bh, 0, true);
+      strokeRectBuf(bx, by, bw, bh, 3);
+      drawTextCentered("GAME OVER", by + 6, 2, 3, 1);
+      if (newHighThisRun) {
+        drawTextCentered("NUOVO RECORD!", by + 19, 1, 3, 1);
+      } else {
+        drawTextCentered("PUNTI " + String(Math.floor(score)).padStart(5, "0"), by + 19, 1, 2, 1);
+      }
+      drawSprite(ICON_RESTART, ((LOGICAL_W - ICON_RESTART.w) / 2) | 0, by + 28);
+    }
+
+    function render() {
+      clearBuf();
+
+      // Subtle scrolling clouds (shade 1)
+      for (const c of clouds) {
+        drawSprite(c.spr, c.x, c.y, 1);
+      }
+
+      // Distant PCB/antenna horizon silhouettes
+      for (const h of horizonItems) {
+        drawSprite(h.spr, h.x, GROUND_Y - h.spr.h, 1);
+      }
+
+      // Ground line & PCB trace pads
+      drawGround();
+
+      // Obstacles
+      for (const obs of obstacles) {
+        if (obs.kind === "gpu") {
+          drawGpuCard(obs, fanPhase);
+        } else {
+          drawStarlink(obs);
+        }
+      }
+
+      // Dust particles
+      for (const pt of particles) {
+        const s = pt.life / pt.maxLife > 0.45 ? 3 : 2;
+        setPx(pt.x, pt.y, s);
+      }
+
+      // Hero: Microduck!
+      drawMicroduck();
+
+      // Top HUD
+      drawHud();
+
+      // Overlays
+      if (state === STATE_TITLE) drawTitleOverlay();
+      else if (state === STATE_PAUSED) drawPausedOverlay();
+      else if (state === STATE_GAMEOVER) drawGameOverOverlay();
+
+      // Momentary LCD polarity hit flash (pure monochrome, 2-3 frames)
+      const neg = hitFlash > 0.08 ? !isLcdNegative() : isLcdNegative();
+      blitBuf(neg);
+    }
+
+    // =========================================================================
+    //  EVENT BINDINGS (Keyboard + Mouse + Touch + Swipe)
+    // =========================================================================
+    window.addEventListener("keydown", (e) => {
+      const code = e.code;
+      if (code === "Space" || code === "ArrowUp" || code === "KeyW") {
+        e.preventDefault();
+        if (!e.repeat) {
+          btnJump.classList.add("is-pressed");
+          triggerJumpPress();
+        }
+      } else if (code === "ArrowDown" || code === "KeyS") {
+        e.preventDefault();
+        input.duckHeld = true;
+        btnDuck.classList.add("is-pressed");
+        if (state === STATE_TITLE) startGame();
+      } else if (code === "KeyP" || code === "Escape") {
+        e.preventDefault();
+        if (!e.repeat) togglePause();
+      } else if (code === "KeyM") {
+        if (!e.repeat) toggleSfx();
+      } else if (code === "KeyI" || code === "KeyC") {
+        if (!e.repeat) toggleContrast();
+      } else if (code === "KeyR") {
+        if (!e.repeat && (state === STATE_GAMEOVER || state === STATE_PLAYING)) {
+          startGame();
+        }
+      } else if (code === "Enter") {
+        if (!e.repeat && (state === STATE_TITLE || state === STATE_GAMEOVER)) {
+          startGame();
+        }
+      }
+    }, { passive: false });
+
+    window.addEventListener("keyup", (e) => {
+      const code = e.code;
+      if (code === "Space" || code === "ArrowUp" || code === "KeyW") {
+        btnJump.classList.remove("is-pressed");
+        triggerJumpRelease();
+      } else if (code === "ArrowDown" || code === "KeyS") {
+        input.duckHeld = false;
+        btnDuck.classList.remove("is-pressed");
+      }
+    });
+
+    window.addEventListener("blur", () => {
+      input.jumpHeld = false;
+      input.duckHeld = false;
+      btnJump.classList.remove("is-pressed");
+      btnDuck.classList.remove("is-pressed");
+    });
+
+    // Tactile Jump button
+    btnJump.addEventListener("pointerdown", (e) => {
+      e.preventDefault();
+      btnJump.classList.add("is-pressed");
+      triggerJumpPress();
+    });
+    const endJump = () => {
+      btnJump.classList.remove("is-pressed");
+      triggerJumpRelease();
+    };
+    btnJump.addEventListener("pointerup", endJump);
+    btnJump.addEventListener("pointercancel", endJump);
+    btnJump.addEventListener("pointerleave", endJump);
+
+    // Tactile Duck button
+    btnDuck.addEventListener("pointerdown", (e) => {
+      e.preventDefault();
+      input.duckHeld = true;
+      btnDuck.classList.add("is-pressed");
+      if (state === STATE_TITLE) startGame();
+    });
+    const endDuck = () => {
+      input.duckHeld = false;
+      btnDuck.classList.remove("is-pressed");
+    };
+    btnDuck.addEventListener("pointerup", endDuck);
+    btnDuck.addEventListener("pointercancel", endDuck);
+    btnDuck.addEventListener("pointerleave", endDuck);
+
+    // Direct tap / swipe directly on the LCD screen
+    let touchStartY = null;
+    screenFrame.addEventListener("pointerdown", (e) => {
+      e.preventDefault();
+      touchStartY = e.clientY;
+      if (state === STATE_TITLE || state === STATE_GAMEOVER) {
+        triggerJumpPress();
+        return;
+      }
+      if (state === STATE_PAUSED) {
+        togglePause();
+        return;
+      }
+      triggerJumpPress();
+    });
+
+    screenFrame.addEventListener("pointermove", (e) => {
+      if (touchStartY === null || state !== STATE_PLAYING) return;
+      if (e.clientY - touchStartY > 20) {
+        input.duckHeld = true;
+        btnDuck.classList.add("is-pressed");
+      }
+    });
+
+    const endScreenPointer = () => {
+      touchStartY = null;
+      triggerJumpRelease();
+      if (input.duckHeld && !btnDuck.matches(":active")) {
+        input.duckHeld = false;
+        btnDuck.classList.remove("is-pressed");
+      }
+    };
+    screenFrame.addEventListener("pointerup", endScreenPointer);
+    screenFrame.addEventListener("pointercancel", endScreenPointer);
+
+    // Bezel buttons
+    btnContrast.addEventListener("click", () => {
+      toggleContrast();
+      btnContrast.blur();
+    });
+    btnSfx.addEventListener("click", () => {
+      toggleSfx();
+      btnSfx.blur();
+    });
+    btnPause.addEventListener("click", () => {
+      togglePause();
+      btnPause.blur();
+    });
+
+    // =========================================================================
+    //  MAIN RAF LOOP
+    // =========================================================================
+    let lastTs = 0;
+    function loop(ts) {
+      if (!lastTs) lastTs = ts;
+      const dt = Math.min(0.05, Math.max(0, (ts - lastTs) / 1000));
+      lastTs = ts;
+      update(dt);
+      render();
+      requestAnimationFrame(loop);
+    }
+
+    // Boot
+    seedScenery();
+    updateContrastUI();
+    updateSfxUI();
+    updatePauseUI();
+    setStatus("Ready");
+    requestAnimationFrame(loop);
+  })();
+  </script>
+</body>
+</html>
