@@ -1309,9 +1309,9 @@
     const DUCK_W = 34;
     const DUCK_H = 15;
 
-    const GRAVITY = 1320;          // logical px/s^2
-    const FAST_FALL_MULT = 3.2;
-    const JUMP_VEL = -312;         // peak ~36.9 px (head stays cleanly below HUD!)
+    const GRAVITY = 940;           // logical px/s^2 (longer, floatier T-Rex jump arc!)
+    const FAST_FALL_MULT = 3.8;
+    const JUMP_VEL = -270;         // peak ~38.8 px, airtime ~0.574s (+21% longer jump!)
     const BASE_SPEED = 112;        // logical px/s
     const MAX_SPEED = 246;
     const SPEED_ACCEL = 2.45;      // per second of play
@@ -1494,22 +1494,20 @@
       if (allowStarlink && !lastTwoAir && Math.random() < starlinkChance) {
         const mini = Math.random() < 0.35;
         const spr = mini ? STARLINK_MINI : STARLINK_LARGE;
-        // Altitude tiers (height from GROUND_Y to bottom of satellite):
-        //  - mid:  21 (DUCK height! Standing Microduck is 32px tall -> hits head/neck!
-        //              Ducking Microduck is 15px tall -> slips under with 6+ px margin!)
-        //  - low:   6 (JUMP height! Low skimming pass)
-        //  - high: 38 (passes cleanly above standing Microduck's hood)
+        // Altitude tiers (height from GROUND_Y to bottom of satellite sprite):
+        //  - mid:  23 (DUCK height! Standing Microduck top=51, hitbox top=54;
+        //              satellite hitbox bottom=58 -> ALWAYS hits standing head!
+        //              Ducking Microduck hood=68, hitbox top=71 -> HUGE 13px
+        //              safety gap! Ducking ALWAYS passes cleanly underneath!)
+        //  - high: 36 (passes harmlessly overhead above standing Microduck)
         let altMode = "mid";
         const r = Math.random();
         if (s < 180) {
-          // Strongly favor classic duck-height Starlink right away!
-          altMode = r < 0.8 ? "mid" : "low";
+          altMode = "mid";
         } else {
-          altMode = r < 0.68 ? "mid" : r < 0.88 ? "low" : "high";
+          altMode = r < 0.8 ? "mid" : "high";
         }
-        const clearance =
-          altMode === "high" ? 38 :
-          altMode === "mid"  ? 21 : 6;
+        const clearance = altMode === "high" ? 36 : 23;
 
         const obs = {
           kind: "starlink",
@@ -1525,8 +1523,8 @@
         };
         obstacles.push(obs);
 
-        // Wide, irregular T-Rex spacing
-        const minGap = Math.max(105, speed * 0.64) + obs.w * 0.7;
+        // Wide, irregular T-Rex spacing (accounts for longer jump arc)
+        const minGap = Math.max(112, speed * 0.68) + obs.w * 0.7;
         nextSpawnDist = minGap + Math.random() * Math.max(135, speed * 0.95);
         return;
       }
@@ -1576,9 +1574,9 @@
       obstacles.push(obs);
 
       // Authentic Chrome T-Rex spacing: generous minimum gap + wide random spread!
-      // Occasionally snappy (~100-130px), commonly comfortable (~155-235px),
-      // sometimes spacious breathers (~250-320px).
-      const minGap = Math.max(98, speed * 0.6) + w * 0.75;
+      // Occasionally snappy (~110-140px), commonly comfortable (~160-240px),
+      // sometimes spacious breathers (~260-330px).
+      const minGap = Math.max(108, speed * 0.66) + w * 0.75;
       const spread = Math.max(145, speed * 1.02);
       const roll = Math.random();
       const extra = roll < 0.2 ? Math.random() * 45 : Math.random() * spread;
@@ -1656,9 +1654,9 @@
 
     function triggerJumpRelease() {
       input.jumpHeld = false;
-      // Variable jump height: releasing early makes a tight hop
-      if (state === STATE_PLAYING && player.vy < -115) {
-        player.vy *= 0.56;
+      // Variable jump height: releasing early trims arc gently while staying generous
+      if (state === STATE_PLAYING && player.vy < -95) {
+        player.vy *= 0.62;
       }
     }
 
@@ -1966,7 +1964,7 @@
     function drawTitleOverlay() {
       // Decorative preview props on right side of the LCD stage
       drawGpuCard({ variant: "gpu-2", fans: 2, x: 184, y: GROUND_Y - 20, w: 30, h: 20 }, fanPhase);
-      drawStarlink({ spr: STARLINK_LARGE, x: 228, y: GROUND_Y - 21 - STARLINK_LARGE.h, blinkOffset: 0 });
+      drawStarlink({ spr: STARLINK_LARGE, x: 228, y: GROUND_Y - 23 - STARLINK_LARGE.h, blinkOffset: 0 });
 
       // Clear band behind title so clouds never clutter the typography
       fillRectBuf(74, 11, 152, 27, 0, true);
